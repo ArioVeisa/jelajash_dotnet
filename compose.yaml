@@ -1,0 +1,19 @@
+name: jelajah
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: jelajah
+      POSTGRES_USER: jelajah
+      POSTGRES_PASSWORD: ${JELAJAH_DB_PASSWORD:?Set JELAJAH_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${JELAJAH_DB_PORT:-55432}:5432"
+    volumes:
+      - jelajah-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U jelajah -d jelajah']
+      interval: 2s
+      timeout: 2s
+      retries: 15
+volumes:
+  jelajah-data:

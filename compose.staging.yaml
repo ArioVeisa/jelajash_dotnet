@@ -1,0 +1,39 @@
+name: jelajah-staging
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: jelajah
+      POSTGRES_USER: jelajah
+      POSTGRES_PASSWORD: ${JELAJAH_DB_PASSWORD:?Set JELAJAH_DB_PASSWORD}
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U jelajah -d jelajah']
+      interval: 2s
+      timeout: 2s
+      retries: 20
+  api:
+    build: ./backend
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Jelajah: Host=postgres;Database=jelajah;Username=jelajah;Password=${JELAJAH_DB_PASSWORD}
+      Demo__Seed: 'true'
+      Demo__AdminPassword: ${JELAJAH_ADMIN_PASSWORD:?Set JELAJAH_ADMIN_PASSWORD}
+      Demo__WebhookSecret: ${JELAJAH_WEBHOOK_SECRET:?Set JELAJAH_WEBHOOK_SECRET}
+      Jelajah__PublicUrl: http://127.0.0.1:${JELAJAH_STAGE_PORT:-3300}
+    depends_on:
+      postgres: { condition: service_healthy }
+    volumes: [keys:/app/.keys, mailbox:/app/.mail]
+  web:
+    build: ./frontend
+    ports: ["127.0.0.1:${JELAJAH_STAGE_PORT:-3300}:3000"]
+    depends_on: [api]
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/v1/config').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  db:
+  keys:
+  mailbox:

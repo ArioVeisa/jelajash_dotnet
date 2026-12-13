@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+**/bin/
+**/obj/
+**/.keys/
+**/.mail/
+**/*.tsbuildinfo
+frontend/node_modules/
+frontend/.next/
+frontend/next-env.d.ts
+frontend/playwright-report/
+frontend/test-results/

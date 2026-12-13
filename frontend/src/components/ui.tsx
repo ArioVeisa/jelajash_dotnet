@@ -1,0 +1,32 @@
+'use client';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { IconAlertCircle, IconArrowRight, IconBed, IconCheck, IconClock, IconHeadset, IconHome, IconTicket, IconTrain, IconUser } from '@tabler/icons-react';
+import { api, errorText, money, statuses, type Price, type User } from '@/lib/api';
+
+type AppState = { user:User|null|undefined; setUser:(u:User|null)=>void; demo:boolean; today?:string };
+const App = createContext<AppState>({user:undefined,setUser:()=>{},demo:false});
+export const useApp=()=>useContext(App);
+const nav=[['Beranda','/',IconHome],['Kereta','/trains',IconTrain],['Hotel','/hotels',IconBed],['Pesanan','/my-bookings',IconTicket],['Akun','/my-profile',IconUser]] as const;
+export function Shell({children}:{children:ReactNode}){
+  const path=usePathname(); const [user,setUser]=useState<User|null>(); const [cfg,setCfg]=useState<{demo:boolean;today?:string}>({demo:false});
+  useEffect(()=>{api<User>('me').then(setUser,()=>setUser(null)); api<{demo:boolean;today:string}>('config').then(setCfg,()=>{});},[]);
+  const admin=path.startsWith('/admin') && path!='/admin/login';
+  return <App.Provider value={{user,setUser,...cfg}}><a className="skip" href="#main">Lewati ke konten</a>{!admin&&<>
+    <header className="app-header"><div className="wrap header-row"><Link href="/" className="wordmark" aria-label="Jelajah, beranda">jelajah.</Link><nav aria-label="Navigasi utama" className="desktop-nav">{nav.slice(1,4).map(([l,h])=><Link className={path.startsWith(h)?'active':''} key={h} href={h}>{l}</Link>)}<Link href="/help">Bantuan</Link></nav><div className="header-end">{user?<Link className="btn secondary desktop-btn" href="/my-profile">Profil saya</Link>:<><Link href="/login" className="btn secondary desktop-btn">Masuk</Link><Link href="/register" className="btn desktop-btn">Daftar</Link></>}<Link className="btn secondary mobile-help" href="/help">Bantuan</Link></div></div></header>
+    <nav aria-label="Navigasi bawah" className="bottom-nav">{nav.map(([l,h,I])=><Link key={h} href={h} aria-current={(h==='/'?path===h:path.startsWith(h))?'page':undefined}><I size={22}/><span>{l}</span></Link>)}</nav>
+    </>}
+    <main id="main" tabIndex={-1}>{children}</main>{!admin&&<Footer/>}</App.Provider>;
+}
+function Footer(){return <footer className="site-footer"><div className="wrap footer-grid"><div><Link href="/" className="wordmark">jelajah.</Link><p>Rencanakan perjalanan, jelajahi lebih jauh.</p></div><div><strong>Perjalanan</strong><Link href="/trains">Tiket kereta</Link><Link href="/hotels">Cari hotel</Link></div><div><strong>Pesanan</strong><Link href="/my-bookings">Riwayat pesanan</Link><Link href="/my-profile">Akun saya</Link></div><div><strong>Informasi</strong><Link href="/help">Pusat bantuan</Link><Link href="/terms">Syarat & privasi</Link></div><small>© Jelajah · Indonesia · IDR</small></div></footer>;}
+export function Heading({title,subtitle,children}:{title:string;subtitle?:string;children?:ReactNode}){return <div className="heading"><div><h1>{title}</h1>{subtitle&&<p>{subtitle}</p>}</div>{children}</div>;}
+export function Notice({title,children,tone='info'}:{title:string;children?:ReactNode;tone?:'info'|'warn'|'error'|'neutral'|'success'}){const I=tone==='warn'?IconClock:tone==='error'?IconAlertCircle:tone==='success'?IconCheck:IconHeadset;return <div className={`notice ${tone}`} role={tone==='error'?'alert':undefined}><I size={21} aria-hidden/><div><strong>{title}</strong>{children&&<div>{children}</div>}</div></div>;}
+export function Fail({error,retry}:{error:unknown;retry?:()=>void}) {return <div className="flow"><Notice title="Ada kendala" tone="error">{errorText(error)}</Notice>{retry&&<button className="btn secondary" onClick={retry}>Coba lagi</button>}</div>;}
+export function Loading({label='Sedang memuat…'}:{label?:string}){return <div className="skeletons" aria-busy="true" role="status"><span className="sr-only">{label}</span>{[1,2,3].map(i=><div className="card skeleton" key={i}><i/><i/></div>)}</div>;}
+export function Status({value}:{value:string}){const success=['ISSUED','SUCCEEDED','COMPLETED','REFUNDED'].includes(value);const bad=['EXPIRED','FAILED','REJECTED','CANCELLED'].includes(value);const I=success?IconCheck:bad?IconAlertCircle:IconClock;return <span className={`badge ${success?'green':bad?'red':'amber'}`}><I size={15} aria-hidden/>{statuses[value]??value}</span>;}
+export function Summary({price,paid,children}:{price:Price;paid?:boolean;children?:ReactNode}){return <aside className="card summary"><h2>Ringkasan harga</h2><dl>{[['Subtotal',price.subtotal],['Pajak',price.tax],['Biaya layanan',price.fee],['Diskon',-price.discount]].map(([l,v])=><div key={String(l)}><dt>{l}</dt><dd>{money(Number(v))}</dd></div>)}<div className="sum-total"><dt>{paid?'Total pesanan':'Total bayar'}</dt><dd>{money(price.total)}</dd></div></dl><p className="muted small">Harga dalam rupiah (IDR).</p>{children}</aside>;}
+export function Steps({step}:{step:number}){return <ol className="steps card" aria-label="Progres pemesanan">{['Pilih','Isi data','Bayar','Selesai'].map((l,i)=><li key={l} aria-current={i===step?'step':undefined}><span>{i+1}</span>{l}</li>)}</ol>;}
+export function Empty({title,children,href,label}:{title:string;children:ReactNode;href?:string;label?:string}){return <section className="card empty"><IconAlertCircle size={26} aria-hidden/><h2>{title}</h2><p>{children}</p>{href&&<Link className="btn" href={href}>{label??'Kembali'}<IconArrowRight size={18}/></Link>}</section>;}
+export function useResource<T>(path:string|null){const [state,set]=useState<{key:string|null;data?:T;error?:unknown;errorSet?:boolean}>({key:null});const [rev,refresh]=useState(0);useEffect(()=>{if(!path)return;const controller=new AbortController();api<T>(path,{signal:controller.signal}).then(data=>set({key:path,data}),error=>{if(!controller.signal.aborted)set({key:path,error,errorSet:true});});return ()=>controller.abort();},[path,rev]);return {data:path===state.key?state.data:undefined,error:path===state.key?state.error:undefined,loading:!!path&&(path!==state.key||(!state.data&&!state.errorSet)),reload:()=>refresh(n=>n+1)};}
+export function LoginWall({next}:{next:string}) {return <Empty title="Masuk untuk melanjutkan" href={`/login?next=${encodeURIComponent(next)}`} label="Masuk">Pesanan dan data akun hanya bisa dibuka oleh pemiliknya.</Empty>;}
